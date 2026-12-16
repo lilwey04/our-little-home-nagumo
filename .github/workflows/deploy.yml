@@ -34,6 +34,7 @@ jobs:
           cp manifest.json our-little-home-nagumo/manifest.json
           cp sw.js our-little-home-nagumo/sw.js
           cp src/main.tsx our-little-home-nagumo/src/main.tsx
+          cp src/App.tsx our-little-home-nagumo/src/App.tsx
 
       - name: Install dependencies
         working-directory: our-little-home-nagumo
