@@ -20,12 +20,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
-
       - name: Prepare complete game source
         run: |
           unzip -q our-little-home-nagumo.zip
@@ -35,23 +33,75 @@ jobs:
           cp sw.js our-little-home-nagumo/sw.js
           cp src/main.tsx our-little-home-nagumo/src/main.tsx
           cp src/App.tsx our-little-home-nagumo/src/App.tsx
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("our-little-home-nagumo")
+          def patch(path, old, new):
+              p = root / path
+              s = p.read_text()
+              if old not in s:
+                  raise SystemExit("Patch target not found: " + path)
+              p.write_text(s.replace(old, new, 1))
 
+          patch("src/components/AnimeCharacter.ts",
+            "const mat=(c:number)=>new THREE.MeshStandardMaterial({color:c,roughness:.75});",
+            "const mat=(c:number)=>new THREE.MeshToonMaterial({color:c});")
+          patch("src/components/AnimeCharacter.ts",
+            "add(new THREE.SphereGeometry(.23,20,16),skin,0,1.48,0,1,.95,.9);add(new THREE.SphereGeometry(.25,20,16),hair,0,1.62,-.04,1.05,.75,1);",
+            """add(new THREE.SphereGeometry(.23,20,16),skin,0,1.48,0,1,.95,.9);
+          const eyeWhite=mat(0xfffaf8),iris=mat(0x51404a),shine=new THREE.MeshBasicMaterial({color:0xffffff});
+          for(const side of [-1,1]){
+            add(new THREE.SphereGeometry(.052,16,12),eyeWhite,side*.085,1.51,.19,.82,1.05,.45);
+            add(new THREE.SphereGeometry(.032,14,10),iris,side*.085,1.505,.207,.78,1.05,.5);
+            add(new THREE.SphereGeometry(.014,10,8),shine,side*.078,1.523,.218,.8,1,.5);
+            add(new THREE.BoxGeometry(.09,.018,.018),hair,side*.085,1.585,.18,1,1,1);
+            add(new THREE.SphereGeometry(.025,10,8),mat(0xf2a3ad),side*.145,1.43,.174,1.3,.55,.35);
+          }
+          add(new THREE.SphereGeometry(.018,10,8),mat(0xe9b5a8),0,1.455,.211,.8,1,.5);
+          add(new THREE.SphereGeometry(.035,12,8),mat(0x8c4e59),0,1.385,.195,1.15,.24,.35);
+          add(new THREE.SphereGeometry(.25,20,16),hair,0,1.62,-.04,1.05,.75,1);
+          for(let i=0;i<5;i++){const bang=add(new THREE.ConeGeometry(.075,.22,7),hair,(i-2)*.085,1.56,.18);bang.rotation.z=(2-i)*.12;}
+          if(fallbackColor===0xffb7c5)add(new THREE.SphereGeometry(.22,16,12),hair,0,1.25,-.12,1.05,1.2,.62);""")
+          patch("src/components/AnimeCharacter.ts",
+            "onMissing(`Không tìm thấy ${url}. Game đang dùng nhân vật mẫu; thêm file GLB vào public/models/ để thay thế.`);",
+            "// Built-in anime avatar is used automatically when an optional model is absent.")
+          patch("src/components/GameHUD.tsx",
+            "const btn='rounded-full border border-white/60 text-white shadow-lg flex flex-col items-center justify-center active:scale-95';",
+            "const btn='relative z-40 pointer-events-auto touch-manipulation rounded-2xl border border-white/80 text-white shadow-lg flex flex-col items-center justify-center active:scale-95';")
+          patch("src/components/GameHUD.tsx",
+            'className="absolute bottom-4 right-4 flex flex-col items-end gap-2"',
+            'className="absolute z-40 pointer-events-auto bottom-3 right-2 flex flex-col items-end gap-2"')
+          patch("src/components/VirtualJoystick.tsx",
+            'className="absolute bottom-5 left-5 z-20',
+            'className="absolute bottom-4 left-4 z-40')
+          patch("src/components/HouseWorld.ts",
+            "box(16,.2,14,0xfde68a,0,0,0);",
+            """box(16,.2,14,0xfde68a,0,0,0);
+          // Solid exterior walls with an open-front dollhouse camera cutaway.
+          box(.22,3.2,14,0xfffbeb,-7.9,1.6,0);box(.22,3.2,14,0xfffbeb,7.9,1.6,0);
+          box(5.5,1.35,.18,0xfffbeb,-5.25,.68,7);box(5.5,1.35,.18,0xfffbeb,5.25,.68,7);
+          // A garden path continues beyond the balcony, so the player can step outdoors.
+          box(16,.12,10,0xc8dfb3,0,-.02,-15);box(3,.06,8,0xd7c2a7,0,.08,-15);box(16,.08,2,0x707a82,0,.02,-20.5);
+          for(const x of [-7,-5,5,7]){const bush=new THREE.Mesh(new THREE.SphereGeometry(.5,12,10),mat(0x6b9b6b));bush.position.set(x,.42,-14);group.add(bush);}""")
+          patch("src/components/HouseWorld.ts",
+            "transparent:true,opacity:.25",
+            "transparent:false,opacity:1")
+          patch("src/components/GameScene.tsx",
+            "pp.z+dz,-9.8,6.2",
+            "pp.z+dz,-21.5,6.2")
+          PY
       - name: Install dependencies
         working-directory: our-little-home-nagumo
         run: npm install --no-audit --no-fund
-
       - name: Build game
         working-directory: our-little-home-nagumo
         run: npm run build
-
       - name: Configure Pages
         uses: actions/configure-pages@v5
-
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: our-little-home-nagumo/dist
-
   deploy:
     environment:
       name: github-pages
