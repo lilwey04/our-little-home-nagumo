@@ -1,0 +1,63 @@
+name: Deploy Nagumo game to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Prepare complete game source
+        run: |
+          unzip -q our-little-home-nagumo.zip
+          cp vite.config.ts our-little-home-nagumo/vite.config.ts
+          cp index.html our-little-home-nagumo/index.html
+          cp manifest.json our-little-home-nagumo/manifest.json
+          cp sw.js our-little-home-nagumo/sw.js
+          cp src/main.tsx our-little-home-nagumo/src/main.tsx
+
+      - name: Install dependencies
+        working-directory: our-little-home-nagumo
+        run: npm install --no-audit --no-fund
+
+      - name: Build game
+        working-directory: our-little-home-nagumo
+        run: npm run build
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: our-little-home-nagumo/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
